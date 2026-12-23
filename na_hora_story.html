@@ -222,6 +222,33 @@
   .arc-cbtn kbd{background:rgba(0,0,0,.35);padding:2px 6px;border-radius:4px;font-size:11px;border:1px solid rgba(255,255,255,.25)}
   .arc-ranking{background:rgba(15,23,42,.65);border:1px solid #334155;border-radius:12px;padding:10px 14px;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;font-size:12.5px}
 
+
+  /* ---- Simulação Viva v7: Controles, Banner de Evento e Inspetor de Cidadão ---- */
+  .sim-spd{display:inline-flex;align-items:center;gap:2px;background:#eef2f7;border:1px solid #cbd5e1;border-radius:8px;padding:2px}
+  .sim-spd button{border:none;background:transparent;font-family:var(--px);font-size:11px;font-weight:800;color:#475569;padding:4px 7px;border-radius:6px;cursor:pointer;transition:all .15s}
+  .sim-spd button:hover{color:#0f172a;background:rgba(255,255,255,.7)}
+  .sim-spd button.on{background:#1d4ed8;color:#fff;box-shadow:0 1px 3px rgba(29,78,216,.35)}
+  #eventBanner{position:absolute;top:12px;left:50%;transform:translateX(-50%) translateY(-24px);opacity:0;pointer-events:none;z-index:44;background:rgba(15,23,42,.92);color:#fff;border:1.5px solid #38bdf8;border-radius:999px;padding:7px 18px;font-size:12.5px;font-weight:800;display:flex;align-items:center;gap:8px;box-shadow:0 10px 28px rgba(0,0,0,.45);transition:all .35s cubic-bezier(.16,1,.3,1);backdrop-filter:blur(6px)}
+  #eventBanner.show{transform:translateX(-50%) translateY(0);opacity:1}
+  #eventBanner.ev-warn{border-color:#f87171;background:rgba(69,10,10,.92)}
+  #eventBanner.ev-gold{border-color:#facc15;background:rgba(30,27,75,.94)}
+  #cidInspector{display:none;position:fixed;right:22px;bottom:22px;z-index:110;width:270px;background:rgba(15,23,42,.96);color:#f8fafc;border:1.5px solid #38bdf8;border-radius:14px;padding:13px 15px;box-shadow:0 18px 42px rgba(0,0,0,.5);backdrop-filter:blur(8px);font-size:12px}
+  #cidInspector.show{display:block;animation:slideUpInsp .22s ease-out}
+  @keyframes slideUpInsp{from{transform:translateY(14px);opacity:0}to{transform:translateY(0);opacity:1}}
+  .insp-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:6px}
+  .insp-head b{font-size:14px;color:#fff}
+  .insp-close{background:#1e293b;border:1px solid #334155;color:#cbd5e1;border-radius:6px;padding:2px 7px;cursor:pointer;font-size:11px;font-weight:800}
+  .insp-close:hover{background:#334155;color:#fff}
+  .insp-meta{display:flex;flex-wrap:wrap;gap:5px;margin-bottom:8px}
+  .insp-pill{font-size:10.5px;font-weight:800;padding:2px 8px;border-radius:999px;background:#1e293b;border:1px solid #475569;color:#e2e8f0}
+  .insp-pill.trait{border-color:#f59e0b;color:#fde047;background:rgba(245,158,11,.15)}
+  .insp-pill.state{border-color:#38bdf8;color:#7dd3fc;background:rgba(56,189,248,.15)}
+  .insp-thought{background:rgba(30,41,59,.9);border-left:3px solid #38bdf8;border-radius:6px;padding:6px 9px;color:#e2e8f0;font-style:italic;margin-bottom:9px;line-height:1.35}
+  .insp-bar{display:flex;align-items:center;gap:6px;margin-bottom:4px;font-size:10.5px;color:#cbd5e1}
+  .insp-bar span{width:62px;font-weight:700}
+  .insp-track{flex:1;height:6px;background:#1e293b;border-radius:999px;overflow:hidden}
+  .insp-fill{height:100%;border-radius:999px;transition:width .2s}
+
 </style>
 </head>
 <body>
@@ -285,6 +312,12 @@
       <div class="stage-bar">
         <div class="stage-title">🗺️ Planta baixa do salão</div>
         <div class="zoom-controls">
+                    <div class="sim-spd" title="Velocidade da simulação dos cidadãos">
+            <button id="spd0" onclick="setSimSpeed(0)" title="Pausar cidadãos">⏸</button>
+            <button id="spd1" class="on" onclick="setSimSpeed(1)" title="Velocidade normal">1x</button>
+            <button id="spd2" onclick="setSimSpeed(2)" title="Velocidade acelerada">2x</button>
+          </div>
+          <button class="btn-z admin-only" onclick="EventDirector.dispararAleatorio(true)" title="Disparar um evento aleatório agora!">🎲 Evento</button>
           <button class="btn-z tog" id="btnCid" onclick="alternarCidadaos()" title="Mostrar/ocultar os cidadãos animados">👥 Cidadãos</button>
           <span class="z-lbl">🔍 Zoom</span>
           <button class="btn-z" onclick="mudarZoom(-0.2)" title="Diminuir zoom">➖</button>
@@ -298,6 +331,7 @@
         </div>
       </div>
             <div class="screen" id="screen">
+        <div id="eventBanner"><span id="eventBannerIcon">⚡</span><span id="eventBannerTxt">Evento</span></div>
         <div id="editorToolbar" class="editor-bar" style="display:none">
           <span class="ed-title">🛠️ MODO EDIÇÃO DO SALÃO</span>
           <span class="ed-tip">Arraste móveis e postos para reposicionar</span>
@@ -985,38 +1019,81 @@ const ZONAS = LAYOUT.zonas;
 function desenharTotensAuto(m){
   for(let i = 0; i < 3; i++){
     const tx_ = (m.x + i * 2.38) * T, ty_ = m.y * T;
-    bgCtx.fillStyle = 'rgba(0,0,0,0.48)';
-    bgCtx.beginPath(); bgCtx.ellipse(tx_ + 14, ty_ + 45, 13, 4, 0, 0, 6.3); bgCtx.fill();
+    // Luz ambiente azul projetada pela tela no piso
+    const floorGlow = bgCtx.createRadialGradient(tx_ + 14, ty_ + 44, 2, tx_ + 14, ty_ + 44, 20);
+    floorGlow.addColorStop(0, 'rgba(56,189,248,0.22)');
+    floorGlow.addColorStop(1, 'rgba(56,189,248,0)');
+    bgCtx.fillStyle = floorGlow;
+    bgCtx.beginPath(); bgCtx.arc(tx_ + 14, ty_ + 44, 20, 0, 6.3); bgCtx.fill();
+
+    // Sombra de contato realista
+    bgCtx.fillStyle = 'rgba(0,0,0,0.55)';
+    bgCtx.beginPath(); bgCtx.ellipse(tx_ + 14, ty_ + 45.5, 13.5, 4.2, 0, 0, 6.3); bgCtx.fill();
+
+    // Gabinete de alumínio escovado 3D
     const gradG = bgCtx.createLinearGradient(tx_, ty_, tx_ + 28, ty_);
-    gradG.addColorStop(0, '#334155'); gradG.addColorStop(0.5, '#475569'); gradG.addColorStop(1, '#1e293b');
-    rr(tx_ + 2, ty_ + 2, 24, 42, 4, gradG, '#64748b', 0.9);
-    rr(tx_ + 3.5, ty_ + 3.2, 21, 2, 1, 'rgba(255,255,255,0.4)');
-    const gradTela = bgCtx.createLinearGradient(tx_, ty_ + 8, tx_, ty_ + 27);
-    gradTela.addColorStop(0, '#0284c7'); gradTela.addColorStop(1, '#0369a1');
-    rr(tx_ + 5.5, ty_ + 7, 17, 18, 2, gradTela, '#38bdf8', 0.8);
-    rr(tx_ + 7, ty_ + 8.5, 14, 3, 1, 'rgba(255,255,255,0.85)');
-    rr(tx_ + 8, ty_ + 13.5, 10, 1.2, 0.5, 'rgba(255,255,255,0.45)');
-    rr(tx_ + 8, ty_ + 16.5, 12, 1.2, 0.5, 'rgba(255,255,255,0.45)');
-    rr(tx_ + 7, ty_ + 28, 14, 2.4, 0.8, '#0f172a', '#334155', 0.6);
-    rr(tx_ + 9, ty_ + 33.5, 10, 1.8, 0.6, '#0f172a');
-    rr(tx_ + 10, ty_ + 32.5, 8, 1.4, 0.4, '#f8fafc');
+    gradG.addColorStop(0, '#475569'); gradG.addColorStop(0.25, '#64748b'); gradG.addColorStop(0.55, '#334155'); gradG.addColorStop(1, '#1e293b');
+    rr(tx_ + 2, ty_ + 2, 24, 42, 4.5, gradG, '#94a3b8', 0.85);
+    rr(tx_ + 3.5, ty_ + 3.2, 21, 2.2, 1, 'rgba(255,255,255,0.45)');
+
+    // Tela capacitiva iluminada com reflexo diagonal
+    bgCtx.save();
+    bgCtx.shadowColor = '#38bdf8'; bgCtx.shadowBlur = 5 * K;
+    const gradTela = bgCtx.createLinearGradient(tx_, ty_ + 7, tx_ + 17, ty_ + 25);
+    gradTela.addColorStop(0, '#38bdf8'); gradTela.addColorStop(0.45, '#0284c7'); gradTela.addColorStop(1, '#0c4a6e');
+    rr(tx_ + 5.2, ty_ + 7, 17.6, 18.2, 2.2, gradTela, '#7dd3fc', 0.8);
+    bgCtx.restore();
+    // UI touch + reflexo de vidro
+    rr(tx_ + 7, ty_ + 8.5, 14, 3, 1, 'rgba(255,255,255,0.92)');
+    rr(tx_ + 7.5, ty_ + 13.2, 6, 4.5, 0.8, 'rgba(56,189,248,0.65)');
+    rr(tx_ + 14.5, ty_ + 13.2, 6, 4.5, 0.8, 'rgba(16,185,129,0.75)');
+    rr(tx_ + 7.5, ty_ + 19.2, 13, 3.8, 0.8, 'rgba(250,204,21,0.75)');
+    bgCtx.fillStyle = 'rgba(255,255,255,0.18)';
+    bgCtx.beginPath(); bgCtx.moveTo(tx_ + 5.5, ty_ + 7.5); bgCtx.lineTo(tx_ + 14, ty_ + 7.5); bgCtx.lineTo(tx_ + 5.5, ty_ + 18); bgCtx.closePath(); bgCtx.fill();
+
+    // Leitor QR / Impressora térmica + papel saindo
+    rr(tx_ + 6.5, ty_ + 28, 15, 2.6, 0.8, '#0f172a', '#475569', 0.6);
+    bgCtx.fillStyle = '#4ade80'; bgCtx.beginPath(); bgCtx.arc(tx_ + 20, ty_ + 29.3, 0.85, 0, 6.3); bgCtx.fill();
+    rr(tx_ + 8.5, ty_ + 33.8, 11, 2.0, 0.6, '#020617');
+    rr(tx_ + 10, ty_ + 32.2, 8, 1.8, 0.3, '#f8fafc');
+    rr(tx_ + 6, ty_ + 41, 16, 1.8, 0.7, '#0f172a');
   }
 }
 
 function desenharBalcaoVidro(m){
   const bx = m.x * T, by = m.y * T, bw = m.w * T, bh = m.h * T;
+  // Glow LED sutil sob o balcão
   bgCtx.save();
-  bgCtx.shadowColor = 'rgba(0,0,0,0.45)'; bgCtx.shadowBlur = 6 * K; bgCtx.shadowOffsetY = 2.5 * K;
-  rr(bx, by, bw, bh, 3, '#1e293b');
+  bgCtx.shadowColor = '#10b981'; bgCtx.shadowBlur = 7 * K; bgCtx.shadowOffsetY = 2.5 * K;
+  rr(bx, by, bw, bh, 3.5, '#0f172a');
   bgCtx.restore();
-  rr(bx, by, bw, bh, 3, '#0f172a');
+  // Base escura executiva
+  const gradBase = bgCtx.createLinearGradient(bx, by, bx, by + bh);
+  gradBase.addColorStop(0, '#1e293b'); gradBase.addColorStop(1, '#090d16');
+  rr(bx, by, bw, bh, 3.5, gradBase, '#475569', 0.9);
+  // Faixa de luz institucional BRB/NaHora
+  rr(bx + 2, by + bh - 3.6, bw - 4, 2.2, 1, '#0284c7');
+  // Tampo de vidro temperado com reflexos diagonais
   const gradV = bgCtx.createLinearGradient(bx, by, bx, by + bh);
-  gradV.addColorStop(0, 'rgba(224, 242, 254, 0.38)'); gradV.addColorStop(1, 'rgba(186, 230, 253, 0.16)');
-  rr(bx, by, bw, bh, 3, gradV, 'rgba(186, 230, 253, 0.8)', 1.2);
-  rr(bx + 2, by + 1.2, bw - 4, 2.2, 1, 'rgba(255,255,255,0.5)');
+  gradV.addColorStop(0, 'rgba(224, 242, 254, 0.42)');
+  gradV.addColorStop(0.5, 'rgba(125, 211, 252, 0.22)');
+  gradV.addColorStop(1, 'rgba(56, 189, 248, 0.14)');
+  rr(bx, by, bw, bh, 3.5, gradV, 'rgba(186, 230, 253, 0.85)', 1.2);
+  rr(bx + 2.5, by + 1.4, bw - 5, 2.0, 0.9, 'rgba(255,255,255,0.58)');
+  // Reflexos oblíquos sutis no vidro
+  bgCtx.save();
+  bgCtx.fillStyle = 'rgba(255,255,255,0.12)';
+  for(let rx = bx + 18; rx < bx + bw - 20; rx += 54){
+    bgCtx.beginPath();
+    bgCtx.moveTo(rx, by + 1); bgCtx.lineTo(rx + 12, by + 1);
+    bgCtx.lineTo(rx + 4, by + bh - 1); bgCtx.lineTo(rx - 8, by + bh - 1);
+    bgCtx.closePath(); bgCtx.fill();
+  }
+  bgCtx.restore();
+  // Divisórias de acrílico polido entre os guichês
   for(let i = 1; i <= 4; i++){
     const dx = bx + (bw / 5) * i;
-    rr(dx - 1, by - 6, 2, bh + 8, 1, 'rgba(56, 189, 248, 0.6)', 'rgba(255,255,255,0.8)', 0.5);
+    rr(dx - 1.2, by - 6.5, 2.4, bh + 9, 1.2, 'rgba(125, 211, 252, 0.65)', 'rgba(255,255,255,0.9)', 0.55);
   }
 }
 
@@ -1061,12 +1138,25 @@ function desenharTelefoneEstacao(m){
 
 function desenharMesaSupervisao(m){
   const sx = m.x * T, sy = m.y * T, sw = m.w * T, sh = m.h * T;
-  bgCtx.save(); bgCtx.shadowColor = 'rgba(0,0,0,0.4)'; bgCtx.shadowBlur = 5 * K; bgCtx.shadowOffsetY = 2 * K;
-  rr(sx, sy, sw, sh, 3, '#2a1a10'); bgCtx.restore();
-  rr(sx, sy, sw, sh, 3, '#3b2214', '#5a351d', 1.2);
-  rr(sx + 2, sy + 1.2, sw - 4, 2, 1, 'rgba(255,255,255,0.22)');
-  rr(sx + 6, sy + 3, 34, sh - 6, 2, '#18181b');
-  rr(sx + sw - 40, sy + 3, 34, sh - 6, 2, '#18181b');
+  // Halo quente de mesa executiva
+  const halo = bgCtx.createRadialGradient(sx + sw / 2, sy + sh / 2, 6, sx + sw / 2, sy + sh / 2, sw * 0.62);
+  halo.addColorStop(0, 'rgba(251,191,36,0.14)'); halo.addColorStop(1, 'rgba(251,191,36,0)');
+  bgCtx.fillStyle = halo; bgCtx.fillRect(sx - 20, sy - 16, sw + 40, sh + 32);
+
+  bgCtx.save(); bgCtx.shadowColor = 'rgba(0,0,0,0.52)'; bgCtx.shadowBlur = 6 * K; bgCtx.shadowOffsetY = 2.5 * K;
+  rr(sx, sy, sw, sh, 3.5, '#1c100a'); bgCtx.restore();
+  const gradW = bgCtx.createLinearGradient(sx, sy, sx, sy + sh);
+  gradW.addColorStop(0, '#5c331c'); gradW.addColorStop(0.5, '#432413'); gradW.addColorStop(1, '#2b160b');
+  rr(sx, sy, sw, sh, 3.5, gradW, '#854d27', 1.2);
+  // Veios sutis da madeira
+  bgCtx.strokeStyle = 'rgba(255,255,255,0.06)'; bgCtx.lineWidth = 0.6;
+  for(let ly = sy + 4; ly < sy + sh - 2; ly += 4.2){
+    bgCtx.beginPath(); bgCtx.moveTo(sx + 3, ly); bgCtx.lineTo(sx + sw - 3, ly); bgCtx.stroke();
+  }
+  rr(sx + 2, sy + 1.2, sw - 4, 1.8, 0.9, 'rgba(255,255,255,0.28)');
+  // Desk mats de couro com borda pespontada
+  rr(sx + 6, sy + 2.8, 34, sh - 5.6, 2, '#0f172a', '#b45309', 0.6);
+  rr(sx + sw - 40, sy + 2.8, 34, sh - 5.6, 2, '#0f172a', '#b45309', 0.6);
 }
 
 function desenharBancadaTelefones(m){
@@ -1097,10 +1187,21 @@ function desenharBaseAtendentePainel(x, y, corBorda){
 function desenharAssentosEspera(px, py, corBorda, cores){
   cores.forEach(([dx, cor]) => {
     const ax = px + dx;
-    bgCtx.fillStyle = 'rgba(0,0,0,0.38)';
-    bgCtx.beginPath(); bgCtx.ellipse(ax + 7, py + 29, 7, 2.5, 0, 0, 6.3); bgCtx.fill();
-    rr(ax, py + 19, 14, 9, 2.2, cor, corBorda, 0.7);
-    rr(ax + 1.5, py + 20, 11, 2, 0.8, 'rgba(255,255,255,0.32)');
+    // Sombra realista sob a cadeira
+    bgCtx.fillStyle = 'rgba(0,0,0,0.48)';
+    bgCtx.beginPath(); bgCtx.ellipse(ax + 7, py + 29.5, 7.6, 2.8, 0, 0, 6.3); bgCtx.fill();
+    // Base metálica
+    rr(ax + 1.5, py + 27.2, 11, 2, 0.6, '#334155');
+    // Assento estofado com gradiente 3D
+    const gAss = bgCtx.createLinearGradient(ax, py + 18.5, ax, py + 28.5);
+    gAss.addColorStop(0, cor);
+    gAss.addColorStop(1, '#0f172a');
+    rr(ax, py + 18.5, 14, 9.6, 2.6, gAss, corBorda, 0.85);
+    // Encosto macio com costura / brilho superior
+    rr(ax + 1.2, py + 19.3, 11.6, 3.0, 1.1, 'rgba(255,255,255,0.34)');
+    // Apoios de braço laterais
+    rr(ax - 0.8, py + 21.5, 1.4, 5.2, 0.5, '#475569');
+    rr(ax + 13.4, py + 21.5, 1.4, 5.2, 0.5, '#475569');
     SEATS.push({ x: (ax + 7) / T, y: (py + 22) / T, ocupado: false });
   });
 }
@@ -1189,15 +1290,21 @@ function desenharCafeteiraInox(m){
 
 function desenharMesaCopa(m){
   const mx_ = m.x * T, my_ = m.y * T, mw = m.w * T, mh = m.h * T;
-  bgCtx.save(); bgCtx.shadowColor = 'rgba(0,0,0,0.4)'; bgCtx.shadowBlur = 6 * K; bgCtx.shadowOffsetY = 2.5 * K;
-  rr(mx_, my_, mw, mh, 7, '#92400e'); bgCtx.restore();
-  rr(mx_, my_, mw, mh, 7, '#b45309', '#d97706', 1.4);
-  rr(mx_ + 2, my_ + 2, mw - 4, 3, 1.5, 'rgba(255,255,255,0.32)');
+  bgCtx.save(); bgCtx.shadowColor = 'rgba(0,0,0,0.48)'; bgCtx.shadowBlur = 7 * K; bgCtx.shadowOffsetY = 3 * K;
+  rr(mx_, my_, mw, mh, 8, '#78350f'); bgCtx.restore();
+  const gT = bgCtx.createLinearGradient(mx_, my_, mx_ + mw, my_ + mh);
+  gT.addColorStop(0, '#d97706'); gT.addColorStop(0.5, '#b45309'); gT.addColorStop(1, '#78350f');
+  rr(mx_, my_, mw, mh, 8, gT, '#f59e0b', 1.2);
+  // Brilho de verniz na borda
+  rr(mx_ + 2.5, my_ + 2.2, mw - 5, 3, 1.5, 'rgba(255,255,255,0.38)');
+  // Xícaras de café com pires e sombra
   [[mx_ + 11, my_ + 14], [mx_ + mw - 11, my_ + 14], [mx_ + mw / 2, my_ + mh - 11]].forEach(([x0, y0]) => {
-    bgCtx.fillStyle = '#ffffff'; bgCtx.beginPath(); bgCtx.arc(x0, y0, 3.5, 0, 6.3); bgCtx.fill();
-    bgCtx.fillStyle = '#451a03'; bgCtx.beginPath(); bgCtx.arc(x0, y0, 2.2, 0, 6.3); bgCtx.fill();
+    bgCtx.fillStyle = 'rgba(0,0,0,0.28)'; bgCtx.beginPath(); bgCtx.arc(x0 + 0.8, y0 + 1.1, 4.0, 0, 6.3); bgCtx.fill();
+    bgCtx.fillStyle = '#f8fafc'; bgCtx.beginPath(); bgCtx.arc(x0, y0, 3.8, 0, 6.3); bgCtx.fill();
+    bgCtx.fillStyle = '#451a03'; bgCtx.beginPath(); bgCtx.arc(x0, y0, 2.3, 0, 6.3); bgCtx.fill();
+    bgCtx.fillStyle = 'rgba(255,255,255,0.35)'; bgCtx.beginPath(); bgCtx.arc(x0 - 0.7, y0 - 0.7, 0.7, 0, 6.3); bgCtx.fill();
   });
-  tx('MESA', mx_ + mw / 2, my_ + mh / 2, 5.5, '#fff', 800);
+  tx('MESA', mx_ + mw / 2, my_ + mh / 2, 5.2, '#fef3c7', 800);
 }
 
 function desenharPoltronasCopa(m){
@@ -1210,14 +1317,21 @@ function desenharPoltronasCopa(m){
 
 function planta(tx_, ty_){
   const px = tx_ * T + 8, py = ty_ * T + 4;
-  bgCtx.fillStyle = 'rgba(0,0,0,0.45)';
-  bgCtx.beginPath(); bgCtx.ellipse(px, py + 14, 8, 3.5, 0, 0, 6.3); bgCtx.fill();
-  rr(px - 6, py + 8, 12, 8, 2, '#9a3412', '#c2410c', 0.8);
-  rr(px - 7, py + 7, 14, 2.5, 1, '#ea580c');
-  bgCtx.fillStyle = '#14532d'; bgCtx.beginPath(); bgCtx.arc(px - 4, py + 3, 5.2, 0, 6.3); bgCtx.fill();
-  bgCtx.fillStyle = '#16a34a'; bgCtx.beginPath(); bgCtx.arc(px + 4, py + 3.5, 5.0, 0, 6.3); bgCtx.fill();
-  bgCtx.fillStyle = '#22c55e'; bgCtx.beginPath(); bgCtx.arc(px, py, 5.5, 0, 6.3); bgCtx.fill();
-  bgCtx.fillStyle = '#86efac'; bgCtx.beginPath(); bgCtx.arc(px - 1.5, py - 1.5, 2.2, 0, 6.3); bgCtx.fill();
+  bgCtx.fillStyle = 'rgba(0,0,0,0.52)';
+  bgCtx.beginPath(); bgCtx.ellipse(px, py + 14.5, 8.6, 3.8, 0, 0, 6.3); bgCtx.fill();
+  // Vaso cerâmico terracota com gradiente 3D
+  const gVaso = bgCtx.createLinearGradient(px - 6, py + 8, px + 6, py + 8);
+  gVaso.addColorStop(0, '#c2410c'); gVaso.addColorStop(0.35, '#ea580c'); gVaso.addColorStop(1, '#7c2d12');
+  rr(px - 6, py + 8, 12, 8, 2.2, gVaso, '#9a3412', 0.7);
+  rr(px - 7.2, py + 6.8, 14.4, 2.6, 1.1, '#f97316', '#9a3412', 0.5);
+  // Folhagem botânica em camadas
+  bgCtx.fillStyle = '#052e16'; bgCtx.beginPath(); bgCtx.arc(px - 4.4, py + 3.2, 5.4, 0, 6.3); bgCtx.fill();
+  bgCtx.fillStyle = '#14532d'; bgCtx.beginPath(); bgCtx.arc(px + 4.4, py + 3.6, 5.2, 0, 6.3); bgCtx.fill();
+  bgCtx.fillStyle = '#15803d'; bgCtx.beginPath(); bgCtx.arc(px - 2.0, py + 0.5, 5.0, 0, 6.3); bgCtx.fill();
+  bgCtx.fillStyle = '#16a34a'; bgCtx.beginPath(); bgCtx.arc(px + 2.2, py + 0.8, 4.8, 0, 6.3); bgCtx.fill();
+  bgCtx.fillStyle = '#22c55e'; bgCtx.beginPath(); bgCtx.arc(px, py - 1.2, 5.0, 0, 6.3); bgCtx.fill();
+  bgCtx.fillStyle = '#86efac'; bgCtx.beginPath(); bgCtx.arc(px - 1.6, py - 2.6, 2.1, 0, 6.3); bgCtx.fill();
+  bgCtx.fillStyle = '#bbf7d0'; bgCtx.beginPath(); bgCtx.arc(px + 1.4, py - 1.5, 1.2, 0, 6.3); bgCtx.fill();
 }
 
 function desenharProp(m){
@@ -1291,13 +1405,28 @@ function desenharCenario(){
   bgCtx.strokeStyle = '#6e3c27'; bgCtx.lineWidth = 1.0; bgCtx.strokeRect(1, 1, CW - 2, CH - 2);
   bgCtx.strokeStyle = '#140a06'; bgCtx.lineWidth = 1.0; bgCtx.strokeRect(bordaMadeira - 1, bordaMadeira - 1, CW - (bordaMadeira - 1) * 2, CH - (bordaMadeira - 1) * 2);
 
-  // 2. Piso grafite escuro com blocos 16x16px
+  // 2. Piso porcelanato grafite premium com xadrez sutil e iluminação zenital
   const pisoX = bordaMadeira, pisoY = bordaMadeira, pisoW = CW - bordaMadeira * 2, pisoH = CH - bordaMadeira * 2;
-  bgCtx.fillStyle = '#14171f'; bgCtx.fillRect(pisoX, pisoY, pisoW, pisoH);
-  bgCtx.strokeStyle = '#1d232e'; bgCtx.lineWidth = 0.5; bgCtx.beginPath();
+  const gradPiso = bgCtx.createRadialGradient(CW * 0.5, CH * 0.42, 40, CW * 0.5, CH * 0.5, CW * 0.72);
+  gradPiso.addColorStop(0, '#1e2433'); gradPiso.addColorStop(0.6, '#141822'); gradPiso.addColorStop(1, '#0d1017');
+  bgCtx.fillStyle = gradPiso; bgCtx.fillRect(pisoX, pisoY, pisoW, pisoH);
+  for(let ty = 2; ty < H - 1; ty++){
+    for(let tx_ = 1; tx_ < W - 1; tx_++){
+      if((tx_ + ty) % 2 === 0){
+        bgCtx.fillStyle = 'rgba(255,255,255,0.018)';
+        bgCtx.fillRect(tx_ * T, ty * T, T, T);
+      }
+    }
+  }
+  bgCtx.strokeStyle = 'rgba(148,163,184,0.10)'; bgCtx.lineWidth = 0.45; bgCtx.beginPath();
   for(let x = 1; x < W; x++){ bgCtx.moveTo(x * T, 2 * T); bgCtx.lineTo(x * T, (H - 1) * T); }
   for(let y = 3; y < H - 1; y++){ bgCtx.moveTo(T, y * T); bgCtx.lineTo((W - 1) * T, y * T); }
   bgCtx.stroke();
+  // Cantoneiras metálicas decorativas na moldura de madeira
+  [[5,5],[CW-5,5],[5,CH-5],[CW-5,CH-5]].forEach(([rx, ry]) => {
+    bgCtx.fillStyle = '#d97706'; bgCtx.beginPath(); bgCtx.arc(rx, ry, 2.2, 0, 6.3); bgCtx.fill();
+    bgCtx.fillStyle = '#fef08a'; bgCtx.beginPath(); bgCtx.arc(rx - 0.6, ry - 0.6, 0.8, 0, 6.3); bgCtx.fill();
+  });
 
   // 3. Trilhas de luz iluminadas no piso (circuit guide paths)
   if(LAYOUT.trilhasLuz){
@@ -1326,8 +1455,11 @@ function desenharCenario(){
   // 4. Zonas com molduras de acrílico e efeito Neon Bloom
   LAYOUT.zonas.forEach(z => {
     const zx = z.x * T, zy = z.y * T, zw = z.w * T, zh = z.h * T;
-    // Fundo acrílico suavemente translúcido
+    // Fundo acrílico translúcido + luz radial ambiente
     rr(zx, zy, zw, zh, 8, z.bg);
+    const zGlow = bgCtx.createRadialGradient(zx + zw/2, zy + zh/2, 6, zx + zw/2, zy + zh/2, Math.max(zw, zh) * 0.62);
+    zGlow.addColorStop(0, 'rgba(255,255,255,0.06)'); zGlow.addColorStop(1, 'rgba(255,255,255,0)');
+    bgCtx.fillStyle = zGlow; rr(zx, zy, zw, zh, 8, zGlow);
     // Passada 1: Glow Neon Bloom
     bgCtx.save();
     bgCtx.shadowColor = z.cor; bgCtx.shadowBlur = 10 * K;
@@ -1436,6 +1568,20 @@ function frontLayer(t){
     });
   }
   const PAINEIS = ['PAINEL 1','PAINEL 1.1','PAINEL 2','PAINEL 2.1','PAINEL 3','PAINEL 3.1','PAINEL 4','PAINEL 4.1','PAINEL 5','PAINEL 5.1'];
+  // Vapor animado subindo da estação de café na Copa / Pausa
+  const mCafe = LAYOUT && LAYOUT.moveis ? LAYOUT.moveis.find(x => x.tipo === 'cafeteira_inox') : null;
+  if(mCafe){
+    ctx.save();
+    for(let k = 0; k < 3; k++){
+      const p = (t * 0.9 + k * 0.33) % 1;
+      const sx = mCafe.x * T + 10 + k * 4 + Math.sin(t * 4 + k * 2) * 1.8;
+      const sy = mCafe.y * T + 10 - p * 12;
+      ctx.globalAlpha = (1 - p) * 0.45;
+      ctx.fillStyle = '#e2e8f0';
+      ctx.beginPath(); ctx.arc(sx, sy, 1.4 + p * 1.6, 0, 6.3); ctx.fill();
+    }
+    ctx.restore();
+  }
   // TV central de senhas
   tx('SENHA ATUAL', 248, 11, 4.2, '#94a3b8', 700);
   tx('A' + String(senhaAtual).padStart(3, '0'), 248, 20.5, 9.5, (Math.floor(t * 2) % 2) ? '#fde047' : '#fb923c', 800);
@@ -1575,10 +1721,16 @@ function desenharPessoa(p, t){
   const PI = Math.PI;
 
   const f = Math.sin(t * 11 + p.seed * 3);
-  const bob = andando ? -Math.abs(f) * 1.3 : 0, base = sit ? 3 : 0;
-  // Se o Cheiroso estiver no salão, todo mundo dá um leve tremelique/recuo sincronizado!
-  const recuoX = tapandoNariz ? Math.sin(t * 12) * 0.85 : 0;
+  const bob = andando ? -Math.abs(f) * 1.55 : 0, base = sit ? 3 : 0;
+  const estresse = !p._preview && !isStaff && (p.fsm === 'FORGOT_PASSWORD' || p.fsm === 'ANNOYED' || p.fsm === 'STARTLED');
+  const dormindo = !p._preview && !isStaff && p.fsm === 'SLEEPING';
+  const recuoX = tapandoNariz ? Math.sin(t * 12) * 0.85 : (estresse ? Math.sin(t * 28 + p.seed) * 1.05 : 0);
+  const respira = (!andando && !p._preview) ? (1 + Math.sin(t * 2.6 + p.seed) * 0.028) : 1;
+  const sq = p.squash ? Math.sin(p.squash * Math.PI * 3.5) * p.squash * 0.45 : 0;
   ctx.save(); ctx.translate(p.x + recuoX, p.y);
+  ctx.scale(1 - sq, respira + sq);
+  if(andando && !p._preview) ctx.rotate(f * 0.055);
+  else if(dormindo) ctx.rotate(Math.sin(t * 1.4 + p.seed) * 0.08 + 0.06);
   if(!isStaff && !isCheiroso){ ctx.scale(.88, .88); ctx.globalAlpha *= .92; }
 
   // Aura e nuvens de mau cheiro do NPC especial "Cheiroso"
@@ -1978,7 +2130,7 @@ function criarNPCs(){
   npcs = [];
   SEATS.forEach(s => { if(s) s.ocupado = false; });
   for(let i = 0; i < 9; i++){
-    const n = novaPessoa('CID' + i, false); n.vel = 40 + Math.random() * 14; n.ativo = false; n.fase = 'nascer'; n.tempoSpawn = i * 2.5 + Math.random() * 2; n.seat = null;
+    const n = novaPessoa('CID' + i, false); n.vel = 40 + Math.random() * 14; n.ativo = false; n.fase = 'nascer'; n.tempoSpawn = i * 2.0 + Math.random() * 2; n.seat = null; if(typeof CitizenAI !== 'undefined') CitizenAI.inicializar(n, i);
     if(i < 4 && SEATS.length > 0){
       const livres = SEATS.filter(s => s && !s.ocupado);
       const s = livres[Math.floor(Math.random() * livres.length)];
@@ -1990,6 +2142,7 @@ function criarNPCs(){
   }
 }
 function atualizarNPC(n, dt){
+  if(typeof CitizenAI !== 'undefined'){ CitizenAI.update(n, dt); return; }
   if(!n.ativo){ if(n.fase === 'nascer'){ n.tempoSpawn -= dt; if(n.tempoSpawn <= 0){ colocar(n, 28, 9); n.ativo = true; n.fase = 'entrar'; n.look = criarLook(Math.floor(Math.random() * 99999)); } } return; }
   mover(n, dt);
   if(n.moving || n.path.length || n.espera > 0) return;
@@ -2437,8 +2590,13 @@ function frame(ts){
   // Apenas quem está presente no salão se move e é renderizado
   const presentes = Object.values(estado.pessoas).filter(p => p.presente);
   presentes.forEach(p => mover(p, dt));
-  npcs.forEach(n => atualizarNPC(n, dt));
-  atualizarCheiroso(dt);
+  const simDt = dt * (typeof simSpeed === 'number' ? simSpeed : 1);
+  if(simDt > 0){
+    npcs.forEach(n => atualizarNPC(n, simDt));
+    atualizarCheiroso(simDt);
+    if(typeof EventDirector !== 'undefined') EventDirector.update(simDt);
+    if(typeof LifeRenderer !== 'undefined') LifeRenderer.update(simDt);
+  }
 
   mainCtx.setTransform(1, 0, 0, 1, 0, 0); mainCtx.drawImage(bg, 0, 0);
   mainCtx.setTransform(K, 0, 0, K, 0, 0); ctx = mainCtx;
@@ -2454,6 +2612,12 @@ function frame(ts){
     ctx.globalAlpha = 1;
   });
   frontLayer(t);
+  if(mostrarCidadaos && typeof LifeRenderer !== 'undefined'){
+    listaNpcs.forEach(n => { if(!n.ehCheiroso) LifeRenderer.desenharIconeEstado(n, t); });
+    LifeRenderer.desenharParticulas(mainCtx, t);
+    LifeRenderer.desenharIluminacao(mainCtx, t);
+  }
+  if(typeof cidSelecionado !== 'undefined' && cidSelecionado) atualizarInspetorUI();
   if(typeof desenharParticulasSalao === 'function') desenharParticulasSalao(t);
   if(typeof estadoEditor !== 'undefined' && estadoEditor.ativo) desenharOverlayEditor();
 
@@ -4926,6 +5090,589 @@ var ArcadeNaHora = window.ArcadeNaHora = (function(){
   };
 })();
 
+
+/* =====================================================================
+   SIMULAÇÃO VIVA v7 — LifeRenderer + CitizenAI + EventDirector
+   (Módulos desacoplados para 60 FPS e máxima expressividade)
+   ===================================================================== */
+let simSpeed = 1;
+let cidSelecionado = null;
+function setSimSpeed(v){
+  simSpeed = v;
+  [0, 1, 2].forEach(k => {
+    const b = $('spd' + k);
+    if(b) b.classList.toggle('on', k === v);
+  });
+}
+function fecharInspetor(){
+  cidSelecionado = null;
+  const el = $('cidInspector');
+  if(el) el.classList.remove('show');
+}
+function atualizarInspetorUI(){
+  const el = $('cidInspector');
+  if(!el || !cidSelecionado || !cidSelecionado.ativo){
+    if(el) el.classList.remove('show');
+    return;
+  }
+  const n = cidSelecionado;
+  el.classList.add('show');
+  if($('inspNome')) $('inspNome').textContent = n.displayName || n.nome;
+  if($('inspTraco')) $('inspTraco').textContent = n.traco ? `${n.traco.ico} ${n.traco.nome}` : 'Comum';
+  if($('inspEstado')) $('inspEstado').textContent = CitizenAI.labelEstado(n.fsm);
+  if($('inspPensamento')) $('inspPensamento').textContent = `"${n.pensamento || 'Aguardando minha vez...'}"`;
+  const nd = n.needs || { energia: 70, foco: 70, humor: 70, paciencia: 70 };
+  if($('inspEnergia')) $('inspEnergia').style.width = Math.max(0, Math.min(100, Math.round(nd.energia))) + '%';
+  if($('inspFoco')) $('inspFoco').style.width = Math.max(0, Math.min(100, Math.round(nd.foco))) + '%';
+  if($('inspHumor')) $('inspHumor').style.width = Math.max(0, Math.min(100, Math.round(nd.humor))) + '%';
+  if($('inspPaciencia')) $('inspPaciencia').style.width = Math.max(0, Math.min(100, Math.round(nd.paciencia))) + '%';
+}
+
+/* ---------- 1. LifeRenderer (Partículas, Iluminação Dinâmica, Gato Easter Egg) ---------- */
+var LifeRenderer = window.LifeRenderer = (function(){
+  const MAX_PARTS = 90;
+  const pool = [];
+  const gato = { ativo: false, x: 0, y: 0, vx: 68, dir: 1 };
+  let blackoutAlpha = 0;
+  let alarmAlpha = 0;
+  let flashAlpha = 0;
+
+  function spawn(x, y, tipo, opt){
+    if(pool.length >= MAX_PARTS) pool.shift();
+    opt = opt || {};
+    pool.push({
+      x, y,
+      vx: opt.vx !== undefined ? opt.vx : (Math.random() - 0.5) * 18,
+      vy: opt.vy !== undefined ? opt.vy : -14 - Math.random() * 14,
+      tipo,
+      cor: opt.cor || '#facc15',
+      txt: opt.txt || '',
+      r: opt.r || (1.5 + Math.random() * 1.4),
+      vida: opt.vida || 1.0,
+      maxVida: opt.vida || 1.0
+    });
+  }
+
+  function update(dt){
+    for(let i = pool.length - 1; i >= 0; i--){
+      const pt = pool[i];
+      pt.x += pt.vx * dt;
+      pt.y += pt.vy * dt;
+      if(pt.tipo === 'confete') pt.vy += 26 * dt;
+      if(pt.tipo === 'poeira') { pt.vx *= 0.94; pt.vy *= 0.94; }
+      pt.vida -= dt;
+      if(pt.vida <= 0) pool.splice(i, 1);
+    }
+    if(gato.ativo){
+      gato.x += gato.vx * dt;
+      if(gato.x > W * T + 20) gato.ativo = false;
+    }
+    if(flashAlpha > 0) flashAlpha = Math.max(0, flashAlpha - dt * 1.8);
+  }
+
+  function getHoraTurno(){
+    const slot = (typeof estado !== 'undefined' && estado.slots && estado.slots[estado.idx]) || '12:00';
+    const m = String(slot).match(/(\d{1,2}):(\d{2})/);
+    if(!m) return 12;
+    return parseInt(m[1], 10) + parseInt(m[2], 10) / 60;
+  }
+
+  function desenharIluminacao(ac, t){
+    const h = getHoraTurno();
+    let cor = null;
+    if(h < 9.5) cor = 'rgba(147, 197, 253, 0.055)';        // manhã fresca azulada
+    else if(h >= 16 && h < 18) cor = 'rgba(251, 146, 60, 0.08)'; // fim de tarde âmbar
+    else if(h >= 18 || h < 6) cor = 'rgba(30, 27, 75, 0.16)';    // noite neon aconchegante
+    if(cor){
+      ac.fillStyle = cor;
+      ac.fillRect(0, 0, W * T, H * T);
+    }
+    if(blackoutAlpha > 0.01){
+      const flicker = 0.85 + 0.15 * Math.sin(t * 24);
+      ac.fillStyle = `rgba(2, 6, 23, ${(blackoutAlpha * flicker).toFixed(3)})`;
+      ac.fillRect(0, 0, W * T, H * T);
+    }
+    if(alarmAlpha > 0.01){
+      const pulse = (Math.sin(t * 10) + 1) * 0.5;
+      ac.fillStyle = `rgba(220, 38, 38, ${(alarmAlpha * pulse * 0.20).toFixed(3)})`;
+      ac.fillRect(0, 0, W * T, H * T);
+    }
+    if(flashAlpha > 0.01){
+      ac.fillStyle = `rgba(255, 255, 255, ${(flashAlpha * 0.25).toFixed(3)})`;
+      ac.fillRect(0, 0, W * T, H * T);
+    }
+  }
+
+  function desenharParticulas(ac, t){
+    pool.forEach(pt => {
+      const a = Math.max(0, pt.vida / pt.maxVida);
+      ac.save();
+      ac.globalAlpha = a;
+      if(pt.tipo === 'zzz'){
+        ac.font = '800 5.6px sans-serif'; ac.fillStyle = '#93c5fd'; ac.textAlign = 'center';
+        ac.fillText('Z', pt.x, pt.y);
+      } else if(pt.tipo === 'emoji'){
+        ac.font = '700 6.5px sans-serif'; ac.textAlign = 'center';
+        ac.fillText(pt.txt, pt.x, pt.y);
+      } else if(pt.tipo === 'confete'){
+        ac.fillStyle = pt.cor;
+        ac.fillRect(pt.x, pt.y, pt.r * 1.4, pt.r * 0.9);
+      } else {
+        ac.fillStyle = pt.cor;
+        ac.beginPath(); ac.arc(pt.x, pt.y, pt.r, 0, 6.3); ac.fill();
+      }
+      ac.restore();
+    });
+
+    // Gato preto easter egg atravessando o salão!
+    if(gato.ativo){
+      const gx = gato.x, gy = gato.y + Math.sin(t * 18) * 1.1;
+      ac.save();
+      ac.fillStyle = 'rgba(0,0,0,0.45)'; ac.beginPath(); ac.ellipse(gx, gy + 2.5, 5.5, 1.8, 0, 0, 6.3); ac.fill();
+      rr(gx - 4.5, gy - 3, 9, 4.8, 2.2, '#0f172a');
+      ac.fillStyle = '#0f172a'; ac.beginPath(); ac.arc(gx + 4.5, gy - 3.5, 2.8, 0, 6.3); ac.fill();
+      tri(gx + 3, gy - 5.5, gx + 4.2, gy - 8, gx + 5.2, gy - 5.5, '#0f172a');
+      tri(gx + 5, gy - 5.5, gx + 6.2, gy - 8, gx + 7, gy - 5.5, '#0f172a');
+      ac.fillStyle = '#facc15'; ac.beginPath(); ac.arc(gx + 5.4, gy - 3.7, 0.55, 0, 6.3); ac.fill();
+      ac.strokeStyle = '#0f172a'; ac.lineWidth = 1.4; ac.beginPath();
+      ac.moveTo(gx - 4.2, gy - 1.5); ac.quadraticCurveTo(gx - 7.5, gy - 5 + Math.sin(t * 12) * 2, gx - 9, gy - 2);
+      ac.stroke();
+      ac.restore();
+    }
+  }
+
+  function desenharIconeEstado(n, t){
+    if(!n || !n.ativo || n.ehCheiroso || !n.iconeEstado) return;
+    const bounce = Math.sin(t * 6 + (n.seed || 0)) * 1.1;
+    const bx = Math.round(n.x), by = Math.round(n.y - 25 + bounce);
+    ctx.save();
+    ctx.fillStyle = n.fsm === 'FORGOT_PASSWORD' || n.fsm === 'ANNOYED' ? 'rgba(127,29,29,0.88)' :
+                    n.fsm === 'SLEEPING' ? 'rgba(30,58,138,0.88)' :
+                    n.fsm === 'COFFEE_BOOST' || n.fsm === 'GETTING_COFFEE' ? 'rgba(120,53,15,0.88)' :
+                    'rgba(15,23,42,0.82)';
+    rr(bx - 6.5, by - 5.5, 13, 10.5, 4.5, ctx.fillStyle, 'rgba(255,255,255,0.35)', 0.6);
+    tx(n.iconeEstado, bx, by + 0.1, 6.2, '#ffffff', 700);
+    ctx.restore();
+  }
+
+  return {
+    spawn, update, desenharIluminacao, desenharParticulas, desenharIconeEstado,
+    getHoraTurno,
+    setBlackout(v){ blackoutAlpha = v; },
+    setAlarm(v){ alarmAlpha = v; },
+    triggerFlash(){ flashAlpha = 1.0; },
+    spawnGato(){
+      gato.ativo = true; gato.x = 12; gato.y = (14 + Math.floor(Math.random() * 5)) * T; gato.vx = 52;
+    },
+    get gato(){ return gato; },
+    chuvaConfete(cx, cy, qtd = 28){
+      const cores = ['#facc15', '#38bdf8', '#f472b6', '#4ade80', '#a855f7', '#fb923c'];
+      for(let i = 0; i < qtd; i++){
+        spawn(cx + (Math.random() - 0.5) * 90, cy - 10 + (Math.random() - 0.5) * 20, 'confete', {
+          vx: (Math.random() - 0.5) * 65,
+          vy: -35 - Math.random() * 40,
+          cor: cores[i % cores.length],
+          r: 2.0 + Math.random() * 1.4,
+          vida: 1.8 + Math.random() * 0.9
+        });
+      }
+    }
+  };
+})();
+
+/* ---------- 2. CitizenAI (FSM + Utilidade + 6 Personalidades + Reações em Cadeia) ---------- */
+var CitizenAI = window.CitizenAI = (function(){
+  const NOMES = ['Seu Jorge','Dona Maria','Enzo','Bia','Carlos','Tia Rosa','Mateus','Juliana','Seu Pedro','Camila','Rafael','Vó Lúcia'];
+  const TRACOS = [
+    { id:'esquecido', nome:'Esquecido', ico:'🤔', desc:'Esquece a senha no totem direto' },
+    { id:'dorminhoco', nome:'Dorminhoco', ico:'😴', desc:'Apaga fácil no banco de espera' },
+    { id:'agitado', nome:'Agitado', ico:'⚡', desc:'Sempre com pressa e impaciente' },
+    { id:'workaholic', nome:'Workaholic', ico:'💼', desc:'Foco total no atendimento' },
+    { id:'fofoqueiro', nome:'Fofoqueiro', ico:'🗣️', desc:'Adora um papo no salão' },
+    { id:'azarado', nome:'Azarado', ico:'🍀', desc:'Atrai tropeços e erros no totem' }
+  ];
+  const LABELS = {
+    ENTERING: 'Entrando na unidade',
+    WALKING: 'Caminhando pelo salão',
+    USING_TOTEM: 'Usando o totem',
+    FORGOT_PASSWORD: 'Esqueceu a senha! 🔒',
+    WAITING_SEAT: 'Aguardando senha',
+    SLEEPING: 'Cochilando... 💤',
+    STARTLED: 'Acordou assustado! ❗',
+    GETTING_COFFEE: 'Indo pegar café ☕',
+    COFFEE_BOOST: 'Turbo de Café! ⚡',
+    GOSSIPING: 'Fofocando 💬',
+    TRIPPED: 'Tropeçou! 💢',
+    ANNOYED: 'Irritado / Reclamando',
+    CELEBRATING: 'Comemorando! ✨',
+    RECEPTION: 'Na recepção',
+    EXITING: 'Indo embora'
+  };
+
+  function inicializar(n, idx){
+    const traco = TRACOS[idx % TRACOS.length];
+    n.displayName = NOMES[idx % NOMES.length];
+    n.traco = traco;
+    n.needs = {
+      energia: 55 + Math.random() * 40,
+      foco: 55 + Math.random() * 40,
+      humor: 60 + Math.random() * 35,
+      paciencia: 65 + Math.random() * 30,
+      sorte: traco.id === 'azarado' ? 20 : 50 + Math.random() * 40
+    };
+    n.fsm = 'ENTERING';
+    n.fsmTimer = 0;
+    n.iconeEstado = '';
+    n.pensamento = 'Acabei de chegar no Na Hora!';
+    n.squash = 0;
+    n.boostTimer = 0;
+    n.zzzTimer = 0;
+    n.dustTimer = 0;
+    n.sparkTimer = 0;
+  }
+
+  function setEstado(n, novo, pensamento, icone, duracao){
+    n.fsm = novo;
+    n.fsmTimer = duracao || 2.5;
+    if(pensamento) n.pensamento = pensamento;
+    if(icone !== undefined) n.iconeEstado = icone;
+    if(['STARTLED','CELEBRATING','TRIPPED','COFFEE_BOOST'].includes(novo)) n.squash = 0.28;
+  }
+
+  function liberarAssento(n){
+    if(n.seat){ n.seat.ocupado = false; n.seat = null; }
+    n.sitting = false; n.destino = null;
+  }
+
+  function escolherAlvoUtilidade(n){
+    const tr = n.traco ? n.traco.id : '';
+    // 1. Energia baixa -> café ou dormir
+    if(n.needs.energia < 32 || (tr === 'dorminhoco' && n.needs.energia < 52)){
+      if(Math.random() < 0.55){
+        liberarAssento(n);
+        irPara(n, 4, 16);
+        setEstado(n, 'GETTING_COFFEE', 'Preciso de um cafezinho urgente!', '☕', 0);
+        return;
+      } else {
+        const livres = SEATS.filter(s => s && !s.ocupado);
+        if(livres.length){
+          liberarAssento(n);
+          const s = livres[Math.floor(Math.random() * livres.length)];
+          s.ocupado = true; n.seat = s; n.destino = { sit: true, dir: 'up' };
+          irPara(n, s.x, s.y);
+          setEstado(n, 'SLEEPING', 'Só vou fechar o olhinho 1 minuto...', '💤', 7 + Math.random() * 6);
+          return;
+        }
+        setEstado(n, 'SLEEPING', 'Apaguei aqui mesmo de tanto sono...', '💤', 5.5);
+        return;
+      }
+    }
+    // 2. Fofoqueiro ou ocioso -> procura par para fofocar
+    if((tr === 'fofoqueiro' && Math.random() < 0.6) || Math.random() < 0.22){
+      const par = npcs.find(o => o !== n && o.ativo && !o.ehCheiroso && o.fsm !== 'SLEEPING' && o.fsm !== 'GOSSIPING' && Math.hypot(o.x - n.x, o.y - n.y) < 95);
+      if(par){
+        liberarAssento(n);
+        irPara(n, Math.round(par.x / T), Math.round(par.y / T));
+        setEstado(n, 'GOSSIPING', `Você não vai acreditar, ${par.displayName || 'amigo'}!`, '💬', 3.8);
+        setEstado(par, 'GOSSIPING', `Sério mesmo, ${n.displayName || 'amigo'}?!`, '💬', 3.8);
+        return;
+      }
+    }
+    // 3. Vai usar o totem de Autoatendimento
+    if(Math.random() < (tr === 'esquecido' || tr === 'workaholic' ? 0.55 : 0.34)){
+      liberarAssento(n);
+      irPara(n, [4, 6, 8][Math.floor(Math.random() * 3)], 8);
+      setEstado(n, 'USING_TOTEM', 'Vou tentar tirar minha senha no totem...', '🖥️', 0);
+      return;
+    }
+    // 4. Vai ao balcão da Recepção
+    if(Math.random() < 0.35){
+      liberarAssento(n);
+      const bx = [12, 15, 18, 21, 24][Math.floor(Math.random() * 5)];
+      irPara(n, bx, 8);
+      setEstado(n, 'RECEPTION', 'Indo direto ao balcão da recepção.', '🎫', 0);
+      return;
+    }
+    // 5. Vai sentar no Salão de Espera
+    const livres = SEATS.filter(s => s && !s.ocupado);
+    if(livres.length){
+      liberarAssento(n);
+      const s = livres[Math.floor(Math.random() * livres.length)];
+      s.ocupado = true; n.seat = s; n.destino = { sit: true, dir: 'up' };
+      irPara(n, s.x, s.y);
+      setEstado(n, 'WAITING_SEAT', 'Esperando chamarem minha senha.', '', 0);
+    } else {
+      irPara(n, 28, 26);
+      setEstado(n, 'EXITING', 'Já resolvi tudo, indo embora!', '', 0);
+    }
+  }
+
+  function update(n, dt){
+    if(!n.displayName) inicializar(n, Math.floor(Math.random() * 12));
+    if(n.squash > 0) n.squash = Math.max(0, n.squash - dt * 1.4);
+
+    if(!n.ativo){
+      if(n.fase === 'nascer'){
+        n.tempoSpawn -= dt;
+        if(n.tempoSpawn <= 0){
+          colocar(n, 28, 9);
+          n.ativo = true;
+          n.look = criarLook(Math.floor(Math.random() * 99999));
+          setEstado(n, 'ENTERING', 'Cheguei no Na Hora Ceilândia!', '', 0.4);
+          irPara(n, 24 + Math.floor(Math.random() * 3), 9 + Math.floor(Math.random() * 2));
+        }
+      }
+      return;
+    }
+
+    // Decaimento das necessidades
+    const tr = n.traco ? n.traco.id : '';
+    const multEn = tr === 'dorminhoco' ? 1.8 : (tr === 'workaholic' ? 0.55 : 1.0);
+    n.needs.energia = Math.max(0, n.needs.energia - dt * 1.9 * multEn);
+    n.needs.foco = Math.max(0, n.needs.foco - dt * 1.3);
+    if(n.fsm === 'WAITING_SEAT' || n.fsm === 'FORGOT_PASSWORD') n.needs.paciencia = Math.max(0, n.needs.paciencia - dt * (tr === 'agitado' ? 2.5 : 1.2));
+
+    // Velocidade dinâmica
+    let vBase = tr === 'agitado' ? 54 : (tr === 'workaholic' ? 48 : 40);
+    if(n.boostTimer > 0){ n.boostTimer -= dt; vBase *= 1.55; }
+    if(EventDirector.eventoAtivo === 'fiscal') vBase *= 1.45;
+    if(EventDirector.eventoAtivo === 'alarme_falso') vBase *= 1.6;
+    n.vel = vBase;
+
+    mover(n, dt);
+
+    // Poeira ao correr
+    if(n.moving && n.vel >= 52){
+      n.dustTimer -= dt;
+      if(n.dustTimer <= 0){
+        n.dustTimer = 0.22;
+        LifeRenderer.spawn(n.x, n.y, 'poeira', { vx: (Math.random() - 0.5) * 8, vy: -4, cor: 'rgba(203,213,225,0.65)', r: 1.8, vida: 0.45 });
+      }
+      // Chance rara de tropeçar quando apressado / azarado!
+      if(Math.random() < dt * (tr === 'azarado' ? 0.08 : 0.012)){
+        n.path = []; n.moving = false;
+        setEstado(n, 'TRIPPED', 'Ai! Tropecei no piso brilhante!', '💢', 1.6);
+        LifeRenderer.spawn(n.x, n.y - 4, 'emoji', { txt: '💥', vy: -18, vida: 0.8 });
+        return;
+      }
+    }
+
+    // Reações em cadeia com cidadãos próximos
+    if(!n.moving && Math.random() < dt * 0.7){
+      const viz = npcs.find(o => o !== n && o.ativo && Math.hypot(o.x - n.x, o.y - n.y) < 34);
+      if(viz){
+        // Acordar quem está dormindo!
+        if(viz.fsm === 'SLEEPING' && (n.fsm === 'ANNOYED' || tr === 'agitado')){
+          setEstado(viz, 'STARTLED', 'Ei!! Quem me acordou?!', '❗', 1.5);
+          LifeRenderer.spawn(viz.x, viz.y - 20, 'emoji', { txt: '!', vy: -22, vida: 0.7 });
+        }
+        // Ajudar quem esqueceu a senha!
+        if(viz.fsm === 'FORGOT_PASSWORD' && n.needs.humor > 55 && n.fsm !== 'SLEEPING'){
+          setEstado(viz, 'CELEBRATING', `Obrigado, ${n.displayName}! Lembrei a senha!`, '❤️', 2.2);
+          viz.needs.humor = Math.min(100, viz.needs.humor + 20);
+          LifeRenderer.spawn(viz.x, viz.y - 22, 'emoji', { txt: '❤️', vy: -16, vida: 1.0 });
+        }
+      }
+    }
+
+    // Efeitos contínuos dos estados
+    if(n.fsm === 'SLEEPING'){
+      n.needs.energia = Math.min(100, n.needs.energia + dt * 11);
+      n.zzzTimer -= dt;
+      if(n.zzzTimer <= 0){
+        n.zzzTimer = 0.75;
+        LifeRenderer.spawn(n.x + 3, n.y - 20, 'zzz', { vx: 4, vy: -11, vida: 1.15 });
+      }
+    } else if(n.fsm === 'FORGOT_PASSWORD'){
+      n.sparkTimer -= dt;
+      if(n.sparkTimer <= 0){
+        n.sparkTimer = 0.4;
+        LifeRenderer.spawn(n.x + (Math.random() - 0.5) * 10, n.y - 12, 'faisca', { vx: (Math.random() - 0.5) * 26, vy: -16, cor: '#facc15', r: 1.4, vida: 0.45 });
+      }
+    } else if(n.fsm === 'COFFEE_BOOST'){
+      n.zzzTimer -= dt;
+      if(n.zzzTimer <= 0){
+        n.zzzTimer = 0.55;
+        LifeRenderer.spawn(n.x, n.y - 16, 'emoji', { txt: '✨', vx: (Math.random() - 0.5) * 10, vy: -14, vida: 0.65 });
+      }
+    }
+
+    if(n.moving || n.path.length) return;
+    n.fsmTimer -= dt;
+    if(n.fsmTimer > 0) return;
+
+    // Transições ao chegar no destino ou terminar timer
+    switch(n.fsm){
+      case 'ENTERING':
+        escolherAlvoUtilidade(n);
+        break;
+      case 'USING_TOTEM': {
+        const chanceErro = tr === 'esquecido' ? 0.68 : (tr === 'azarado' ? 0.55 : (n.needs.foco < 45 ? 0.42 : 0.22));
+        if(Math.random() < chanceErro){
+          setEstado(n, 'FORGOT_PASSWORD', 'Eita... esqueci minha senha do Gov.br! 🔒', '❓', 4.0);
+        } else {
+          n.needs.humor = Math.min(100, n.needs.humor + 18);
+          setEstado(n, 'CELEBRATING', 'Consegui emitir a senha rapidinho!', '✨', 2.2);
+          LifeRenderer.spawn(n.x, n.y - 20, 'emoji', { txt: '✨', vy: -16, vida: 0.9 });
+        }
+        break;
+      }
+      case 'FORGOT_PASSWORD':
+        setEstado(n, 'ANNOYED', 'Bloqueou meu acesso! Vou pedir ajuda.', '💢', 2.2);
+        n.needs.paciencia = Math.max(0, n.needs.paciencia - 18);
+        break;
+      case 'GETTING_COFFEE':
+        n.needs.energia = Math.min(100, n.needs.energia + 55);
+        n.needs.humor = Math.min(100, n.needs.humor + 20);
+        n.boostTimer = 7.0;
+        setEstado(n, 'COFFEE_BOOST', 'Café forte! Agora estou voando! ⚡', '⚡', 2.4);
+        LifeRenderer.spawn(n.x, n.y - 18, 'emoji', { txt: '☕', vy: -16, vida: 0.9 });
+        break;
+      case 'WAITING_SEAT':
+        if(n.needs.energia < 34 || (tr === 'dorminhoco' && Math.random() < 0.5)){
+          setEstado(n, 'SLEEPING', 'Vou dar só um cochilinho...', '💤', 6.5);
+        } else if(n.needs.paciencia < 25){
+          setEstado(n, 'ANNOYED', 'Essa senha tá demorando demais!', '💢', 2.4);
+        } else {
+          escolherAlvoUtilidade(n);
+        }
+        break;
+      case 'SLEEPING':
+        n.needs.energia = Math.min(100, n.needs.energia + 45);
+        escolherAlvoUtilidade(n);
+        break;
+      case 'STARTLED':
+        setEstado(n, 'ANNOYED', 'Que susto! Perdi até meu sonho!', '💢', 2.0);
+        break;
+      case 'RECEPTION':
+        n.needs.humor = Math.min(100, n.needs.humor + 15);
+        irPara(n, 28, 26);
+        setEstado(n, 'EXITING', 'Atendido! Obrigado pessoal!', '❤️', 0);
+        break;
+      case 'EXITING':
+        liberarAssento(n);
+        n.ativo = false;
+        n.fase = 'nascer';
+        n.tempoSpawn = 2 + Math.random() * 5;
+        break;
+      default:
+        escolherAlvoUtilidade(n);
+    }
+  }
+
+  return { inicializar, update, setEstado, labelEstado: s => LABELS[s] || s };
+})();
+
+/* ---------- 3. EventDirector (Diretor de Caos e Easter Eggs com Cooldown) ---------- */
+var EventDirector = window.EventDirector = (function(){
+  let cooldown = 14; // Primeiro evento em 14s para diversão rápida!
+  let eventoAtivo = null;
+  let tempoRestante = 0;
+
+  function banner(ico, txt, tipo){
+    const el = $('eventBanner');
+    if(!el) return;
+    el.className = 'show' + (tipo ? ' ' + tipo : '');
+    if($('eventBannerIcon')) $('eventBannerIcon').textContent = ico;
+    if($('eventBannerTxt')) $('eventBannerTxt').textContent = txt;
+  }
+  function esconderBanner(){
+    const el = $('eventBanner');
+    if(el) el.classList.remove('show');
+  }
+
+  function disparar(id){
+    const ativos = npcs.filter(n => n.ativo);
+    eventoAtivo = id;
+    if(id === 'queda_wifi'){
+      tempoRestante = 6.5;
+      LifeRenderer.setBlackout(0.45);
+      banner('⚡', 'Queda de Wi-Fi & Energia! Totens travados!', 'ev-warn');
+      ativos.forEach(n => {
+        if(n.fsm !== 'SLEEPING') CitizenAI.setEstado(n, 'FORGOT_PASSWORD', 'Caiu a internet bem na minha vez?!', '🔒', 4.5);
+      });
+    } else if(id === 'cafe_gratis'){
+      tempoRestante = 8.0;
+      banner('☕', 'Hora do Café Grátis na unidade! Corrida geral!', 'ev-gold');
+      ativos.slice(0, 6).forEach(n => {
+        n.boostTimer = 6.0;
+        irPara(n, 4, 16);
+        CitizenAI.setEstado(n, 'GETTING_COFFEE', 'Café grátis?! Tô correndo!', '☕', 0);
+      });
+    } else if(id === 'alarme_falso'){
+      tempoRestante = 4.5;
+      LifeRenderer.setAlarm(1.0);
+      banner('🚨', 'Alarme Falso! Pequeno pânico cômico no salão!', 'ev-warn');
+      ativos.forEach(n => {
+        irPara(n, 6 + Math.floor(Math.random() * 18), 10 + Math.floor(Math.random() * 15));
+        CitizenAI.setEstado(n, 'STARTLED', 'É treinamento ou é sério?! Corre!', '❗', 2.5);
+      });
+    } else if(id === 'fiscal'){
+      tempoRestante = 9.0;
+      banner('🕵️', 'Visitante Ilustre / Fiscal chegou! Todo mundo focado!', 'ev-gold');
+      ativos.forEach(n => {
+        CitizenAI.setEstado(n, 'COFFEE_BOOST', 'Finge que tá tudo 100% rápido!', '💼', 4.0);
+      });
+    } else if(id === 'cheiroso'){
+      tempoRestante = 5.0;
+      if(typeof acionarCheiroso === 'function') acionarCheiroso(false);
+      banner('🤢', 'O Cheiroso entrou na unidade! Tampem os narizes!', 'ev-warn');
+    } else if(id === 'confete_100'){
+      tempoRestante = 4.5;
+      LifeRenderer.chuvaConfete(15 * T, 19 * T, 34);
+      banner('🎉', 'EASTER EGG: Senha Premiada A100! Festa no salão!', 'ev-gold');
+      ativos.forEach(n => CitizenAI.setEstado(n, 'CELEBRATING', 'AEE! Senha premiada!!', '🎉', 3.0));
+    } else if(id === 'gato_perdido'){
+      tempoRestante = 6.5;
+      LifeRenderer.spawnGato();
+      banner('🐈', 'EASTER EGG: Um gatinho entrou no salão de espera!', '');
+      ativos.forEach(n => CitizenAI.setEstado(n, 'CELEBRATING', 'Ownn, olha o gatinho!!', '❤️', 2.8));
+    }
+  }
+
+  function dispararAleatorio(manual){
+    const pool = ['queda_wifi','cafe_gratis','alarme_falso','fiscal','cheiroso','confete_100','gato_perdido'];
+    const id = pool[Math.floor(Math.random() * pool.length)];
+    disparar(id);
+    if(manual) cooldown = 38 + Math.random() * 20;
+  }
+
+  function update(dt){
+    if(eventoAtivo){
+      tempoRestante -= dt;
+      if(tempoRestante <= 0){
+        if(eventoAtivo === 'queda_wifi'){ LifeRenderer.setBlackout(0); LifeRenderer.triggerFlash(); }
+        if(eventoAtivo === 'alarme_falso') LifeRenderer.setAlarm(0);
+        esconderBanner();
+        eventoAtivo = null;
+        cooldown = 32 + Math.random() * 25;
+      }
+      return;
+    }
+    cooldown -= dt;
+    if(cooldown <= 0) dispararAleatorio(false);
+  }
+
+  return {
+    get eventoAtivo(){ return eventoAtivo; },
+    disparar, dispararAleatorio, update
+  };
+})();
+
+
+cv.addEventListener('click', e => {
+  if(typeof estadoEditor !== 'undefined' && estadoEditor.ativo) return;
+  const r = cv.getBoundingClientRect();
+  const mx = (e.clientX - r.left) * (W * T / r.width);
+  const my = (e.clientY - r.top) * (H * T / r.height);
+  const hitCid = npcs.find(n => n.ativo && Math.hypot(mx - n.x, my - (n.y - 10)) < 16);
+  if(hitCid){
+    cidSelecionado = hitCid;
+    atualizarInspetorUI();
+    e.stopPropagation();
+  }
+});
+
 /* ---------- início ---------- */
 try { desenharCenario(); } catch(e){ console.error('Erro em desenharCenario:', e); }
 try { carregarDemo(); } catch(e){ console.error('Erro em carregarDemo:', e); }
@@ -4969,5 +5716,14 @@ if(qArc === 'hub') { ArcadeNaHora.abrir(); }
 else if(['1','2','3'].includes(qArc)) { ArcadeNaHora.abrir(); ArcadeNaHora.iniciar(parseInt(qArc, 10)); }
 requestAnimationFrame(frame);
 </script>
+<div id="cidInspector">
+  <div class="insp-head"><b id="inspNome">Cidadão</b><button class="insp-close" onclick="fecharInspetor()">✕</button></div>
+  <div class="insp-meta"><span class="insp-pill trait" id="inspTraco">Traço</span><span class="insp-pill state" id="inspEstado">Estado</span></div>
+  <div class="insp-thought" id="inspPensamento">"..."</div>
+  <div class="insp-bar"><span>Energia</span><div class="insp-track"><div class="insp-fill" id="inspEnergia" style="width:80%;background:#22c55e"></div></div></div>
+  <div class="insp-bar"><span>Foco</span><div class="insp-track"><div class="insp-fill" id="inspFoco" style="width:70%;background:#38bdf8"></div></div></div>
+  <div class="insp-bar"><span>Humor</span><div class="insp-track"><div class="insp-fill" id="inspHumor" style="width:75%;background:#facc15"></div></div></div>
+  <div class="insp-bar"><span>Paciência</span><div class="insp-track"><div class="insp-fill" id="inspPaciencia" style="width:85%;background:#a855f7"></div></div></div>
+</div>
 </body>
 </html>
